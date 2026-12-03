@@ -10,6 +10,7 @@
   const state = {
     cards: [], backs: [], decks: [], settings: {},
     tab: 'library', query: '', sort: 'added',
+    drawPool: 'all', lastDraw: [],
   };
 
   const urls = new Map();          // blob -> objectURL
@@ -120,6 +121,7 @@
     state.backs = backs;
     state.decks = decks;
     state.settings = settings || {};
+    state.drawPool = state.settings.drawPool || 'all';
   }
 
   /* ---------------- 导入 ---------------- */
@@ -197,7 +199,7 @@
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + state.tab));
     if (state.tab === 'library') renderLibrary();
     if (state.tab === 'decks') renderDecks();
-    if (state.tab === 'draw') renderDrawHint();
+    if (state.tab === 'draw') renderDraw();
   }
 
   function visibleCards() {
@@ -273,10 +275,35 @@
     $('#emptyLibrary').classList.toggle('show', state.cards.length === 0);
   }
 
-  function renderDrawHint() {
-    $('#drawHint').textContent = state.cards.length
-      ? `从卡库 ${state.cards.length} 张卡中随机抽取`
-      : '先在卡库里导入卡牌';
+  function renderDraw() {
+    const sel = $('#drawPool');
+    const opts = [`<option value="all">全部卡片（${state.cards.length} 张）</option>`];
+    for (const d of state.decks) {
+      const n = d.cardIds.filter((id) => state.cards.some((c) => c.id === id)).length;
+      opts.push(`<option value="deck:${d.id}">${escapeHTML(d.name)}（${n} 张）</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    if (state.drawPool && state.drawPool !== 'all' &&
+        !state.decks.some((d) => 'deck:' + d.id === state.drawPool)) {
+      state.drawPool = 'all';
+    }
+    sel.value = state.drawPool || 'all';
+    updateDrawHint();
+  }
+
+  function updateDrawHint() {
+    const pool = poolCards();
+    $('#drawHint').textContent = pool.length
+      ? `从 ${pool.length} 张卡中随机抽取`
+      : '这个范围里没有卡';
+  }
+
+  function poolCards() {
+    if (state.drawPool && state.drawPool.startsWith('deck:')) {
+      const deck = state.decks.find((d) => d.id === state.drawPool.slice(5));
+      if (deck) return state.cards.filter((c) => deck.cardIds.includes(c.id));
+    }
+    return state.cards.slice();
   }
 
   function renderDecks() {
@@ -423,16 +450,18 @@
 
   /* ---------------- 抽卡 ---------------- */
   function draw(n) {
-    if (!state.cards.length) {
-      toast('卡库是空的，先导入卡牌');
+    const pool = poolCards();
+    if (!pool.length) {
+      toast('这个范围里没有卡');
       return;
     }
-    const pool = state.cards.slice();
+    const bag = pool.slice();
     const picks = [];
-    for (let i = 0; i < n && pool.length; i++) {
-      const k = Math.floor(Math.random() * pool.length);
-      picks.push(pool.splice(k, 1)[0]);
+    for (let i = 0; i < n && bag.length; i++) {
+      const k = Math.floor(Math.random() * bag.length);
+      picks.push(bag.splice(k, 1)[0]);
     }
+    state.lastDraw = picks.map((c) => c.id);
     const out = $('#drawResult');
     out.innerHTML = picks.map((c) => `
       <div class="draw-card">
@@ -441,6 +470,64 @@
           <div class="book-title">${escapeHTML(c.title)}</div>
         </button>
       </div>`).join('');
+    $('#drawSave').hidden = picks.length === 0;
+  }
+
+  function clearDraw() {
+    state.lastDraw = [];
+    $('#drawResult').innerHTML = '';
+    $('#drawSave').hidden = true;
+  }
+
+  function openSaveDraw() {
+    const ids = state.lastDraw || [];
+    if (!ids.length) return;
+    const body = $('#modalBody');
+    body.innerHTML = `
+      <h3 style="margin:0 0 4px">存入套牌</h3>
+      <div class="meta">这次抽到 ${ids.length} 张</div>
+      <div class="field">
+        <label>目标</label>
+        <select id="saveTarget">
+          ${state.decks.map((d) => `<option value="${d.id}">${escapeHTML(d.name)}（${d.cardIds.length} 张）</option>`).join('')}
+          <option value="__new">＋ 新建套牌</option>
+        </select>
+      </div>
+      <div class="field" id="newDeckField" hidden>
+        <label>新套牌名字</label>
+        <input type="text" id="newDeckName" value="抽卡收藏">
+      </div>
+      <div class="row">
+        <button class="btn ghost" data-close-modal>取消</button>
+        <button class="btn primary" id="doSaveDraw">确定</button>
+      </div>`;
+    const sel = $('#saveTarget');
+    const field = $('#newDeckField');
+    const sync = () => { field.hidden = sel.value !== '__new'; };
+    sel.addEventListener('change', sync);
+    sync();
+
+    $('#doSaveDraw').addEventListener('click', async () => {
+      let deck;
+      if (sel.value === '__new') {
+        const name = ($('#newDeckName').value || '').trim() || '抽卡收藏';
+        deck = { id: uid(), name, cardIds: [], createdAt: Date.now() };
+      } else {
+        deck = state.decks.find((d) => d.id === sel.value);
+      }
+      if (!deck) return;
+      const before = deck.cardIds.length;
+      for (const id of ids) if (!deck.cardIds.includes(id)) deck.cardIds.push(id);
+      const addedN = deck.cardIds.length - before;
+      await DB.put('decks', deck);
+      hideModal();
+      await loadAll();
+      render();
+      toast(addedN
+        ? `已存入「${escapeHTML(deck.name)}」，新增 ${addedN} 张`
+        : `这些卡都已经在「${escapeHTML(deck.name)}」里了`);
+    });
+    showModal();
   }
 
   /* ---------------- 套牌 ---------------- */
@@ -665,6 +752,13 @@
     $('#draw1').addEventListener('click', () => draw(1));
     $('#draw5').addEventListener('click', () => draw(5));
     $('#draw10').addEventListener('click', () => draw(10));
+    $('#saveDraw').addEventListener('click', openSaveDraw);
+    $('#clearDraw').addEventListener('click', clearDraw);
+    $('#drawPool').addEventListener('change', (e) => {
+      state.drawPool = e.target.value;
+      DB.setSetting('drawPool', state.drawPool).catch(() => {});
+      updateDrawHint();
+    });
 
     document.body.addEventListener('click', (e) => {
       const demo = e.target.closest('[data-demo]');
@@ -683,11 +777,12 @@
       if (drawDeck) {
         const d = state.decks.find((x) => x.id === drawDeck.dataset.drawDeck);
         if (d) {
-          const prev = state.cards;
-          state.cards = prev.filter((c) => d.cardIds.includes(c.id));
-          state.tab = 'draw'; render(); hideOverlay();
+          state.drawPool = 'deck:' + d.id;
+          DB.setSetting('drawPool', state.drawPool).catch(() => {});
+          state.tab = 'draw';
+          hideOverlay();
+          render();
           draw(1);
-          state.cards = prev;
         }
         return;
       }

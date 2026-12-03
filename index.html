@@ -69,12 +69,20 @@
       <div class="draw-panel">
         <h1>抽卡</h1>
         <p class="hint" id="drawHint">从卡库中随机抽取</p>
+        <div class="draw-scope">
+          <label for="drawPool">范围</label>
+          <select id="drawPool"></select>
+        </div>
         <div class="draw-actions">
           <button class="btn primary big" id="draw1">抽一张</button>
           <button class="btn big" id="draw5">五连</button>
           <button class="btn big" id="draw10">十连</button>
         </div>
         <div class="draw-result" id="drawResult"></div>
+        <div class="draw-save" id="drawSave" hidden>
+          <button class="btn primary" id="saveDraw">存入套牌…</button>
+          <button class="btn ghost" id="clearDraw">清空</button>
+        </div>
       </div>
     </div>
   </section>

@@ -111,6 +111,12 @@ async function main() {
   await sleep(900);
   await shot('05-draw.png');
 
+  await js(`document.querySelector('#saveDraw').click()`);
+  await waitFor(`!!document.querySelector('#saveTarget')`);
+  await sleep(500);
+  await shot('11-save-draw.png');
+  await js(`document.querySelector('[data-close-modal]').click()`);
+
   await js(`document.querySelector('.tab[data-tab="decks"]').click()`);
   await sleep(300);
   await js(`document.querySelector('#btnNewDeck').click()`);

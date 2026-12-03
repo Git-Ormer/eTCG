@@ -131,6 +131,59 @@ async function main() {
   const manifestOk = await js(`(async()=>{ const r=await fetch('manifest.webmanifest'); const j=await r.json(); return !!j.icons; })()`);
   check('manifest reachable', manifestOk);
 
+  // ---------- draw scope + save to deck ----------
+  await js(`(async()=>{
+    const cards = await DB.all('cards');
+    await DB.put('decks', {id:'deckA', name:'测试套牌', cardIds: cards.slice(0,3).map(c=>c.id), createdAt: Date.now()});
+    return 1;
+  })()`);
+  await cdp.send('Page.navigate', { url: BASE });
+  await waitFor(`document.querySelectorAll('#cardGrid .book').length > 0`, 20000);
+
+  const scope = await js(`(async()=>{
+    document.querySelector('.tab[data-tab="draw"]').click();
+    const sel=document.querySelector('#drawPool');
+    sel.value='deck:deckA';
+    sel.dispatchEvent(new Event('change'));
+    document.querySelector('#draw10').click();
+    await new Promise(r=>setTimeout(r,400));
+    const ids=[...document.querySelectorAll('#drawResult .book')].map(b=>b.dataset.card);
+    const deck=await DB.get('decks','deckA');
+    return {ids, count: ids.length, allIn: ids.every(i=>deck.cardIds.includes(i)),
+            hint: document.querySelector('#drawHint').textContent};
+  })()`);
+  check('draw pool = one deck', scope.count === 3 && scope.allIn, `${scope.count} drawn, hint="${scope.hint}"`);
+
+  const saved = await js(`(async()=>{
+    document.querySelector('#saveDraw').click();
+    await new Promise(r=>setTimeout(r,250));
+    const sel=document.querySelector('#saveTarget');
+    sel.value='__new'; sel.dispatchEvent(new Event('change'));
+    document.querySelector('#newDeckName').value='抽卡收藏';
+    document.querySelector('#doSaveDraw').click();
+    await new Promise(r=>setTimeout(r,700));
+    const decks=await DB.all('decks');
+    const nd=decks.find(d=>d.name==='抽卡收藏');
+    return {decks:decks.length, size: nd ? nd.cardIds.length : -1};
+  })()`);
+  check('save draw into new deck', saved.size === 3, `deck size=${saved.size}, total decks=${saved.decks}`);
+
+  const dedupe = await js(`(async()=>{
+    document.querySelector('#draw10').click();
+    await new Promise(r=>setTimeout(r,400));
+    document.querySelector('#saveDraw').click();
+    await new Promise(r=>setTimeout(r,250));
+    const sel=document.querySelector('#saveTarget');
+    const opt=[...sel.options].find(o=>o.textContent.includes('抽卡收藏'));
+    sel.value=opt.value; sel.dispatchEvent(new Event('change'));
+    document.querySelector('#doSaveDraw').click();
+    await new Promise(r=>setTimeout(r,700));
+    const decks=await DB.all('decks');
+    const nd=decks.find(d=>d.name==='抽卡收藏');
+    return nd ? nd.cardIds.length : -1;
+  })()`);
+  check('re-saving does not duplicate', dedupe === 3, `deck size=${dedupe}`);
+
   // ---------- virtual scrolling ----------
   await js(`(async()=>{
     await DB.clear('cards'); await DB.clear('backs'); await DB.clear('decks');

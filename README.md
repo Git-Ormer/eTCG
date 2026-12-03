@@ -2,6 +2,8 @@
 
 把图片变成可以翻、可以抽、可以成套收藏的**电子卡牌**。纯前端、无后端、可离线、能加到 iPhone 主屏幕。
 
+仓库：https://github.com/Git-Ormer/eTCG
+
 ![卡库](docs/01-library.png)
 
 ## 功能
@@ -14,7 +16,14 @@
 ![3D](docs/03-viewer3d.png)
 
 ### 2. 随机抽卡
-- 一次一抽 / 五连 / 十连，带入场动画，结果点开即看 2D / 3D
+- 一次一抽 / 五连 / 十连，带入场动画
+- **可选抽卡范围**：整个卡库，或指定某套牌作为卡池
+- **抽完可以存入套牌**：选择已有套牌追加，或直接新建一套收进去
+- 结果点开即看 2D / 3D
+
+![抽卡](docs/05-draw.png)
+
+![存入套牌](docs/11-save-draw.png)
 
 ### 3. 套牌与书架
 - Apple Books 式封面书架，套牌封面是叠卡效果
@@ -51,32 +60,11 @@ python -m http.server 8123     # 或任意静态服务器
 
 首次进入是空库，点「载入示例」会装入 `demo/` 里的 6 张卡 + 1 张卡背。
 
-## 部署到 GitHub（不需要装 Git）
+## 在线托管
 
-1. 打开 https://github.com/new ，新建一个空仓库（不要勾选 README / .gitignore）
-2. 进入仓库页面 →「Add file」→「Upload files」
-3. 把 `ecards/` 里的**这些**拖进去：
-   `app.js` `db.js` `backup.js` `index.html` `styles.css` `sw.js` `manifest.webmanifest`
-   `icons/` `demo/` `docs/` `tools/` `start.bat` `LICENSE` `README.md`
-   （`.chrome` 之类本地缓存目录不用传）
-4. 底部点「Commit changes」
-5. 仓库 Settings → Pages → Source 选 `Deploy from a branch` → 分支 `main`、目录 `/ (root)` → Save
-6. 等 1 分钟，访问 `https://<用户名>.github.io/<仓库名>/`
+仓库是纯静态站点，在仓库的 **Settings → Pages** 里把 Source 设成 `main` / `(root)` 即可；拿到 HTTPS 地址后就能在手机上「添加到主屏幕」。
 
-所有资源都用相对路径，仓库名带子路径也能正常工作。HTTPS 下 Service Worker 生效，可以直接「添加到主屏幕」。
-
-**用 Git 的话**（装了 Git 之后）：
-
-```bash
-cd ecards
-git init -b main
-git add .
-git commit -m "feat: card studio"
-git remote add origin https://github.com/<用户名>/<仓库名>.git
-git push -u origin main
-```
-
-> `demo/` 里是示例卡图，不想公开可以删掉整个文件夹，App 依然能用（只是「载入示例」会失效）。
+> `demo/` 里是示例卡图，不需要的话可以删掉整个文件夹（只是「载入示例」会失效）。
 
 ## 分享卡牌给别人
 
@@ -147,7 +135,7 @@ python tools/make_icons.py            # 重新生成图标
 - 3D 目前是「两张图拼成的薄片」，没有厚度和边缘材质
 - 卡名、顺序不可编辑
 - 套牌详情里的卡片列表还没有虚拟滚动（套牌一般不大）
-- 计划：卡牌厚度、按套牌抽卡入口、导入导出进度条
+- 计划：卡牌厚度、导入导出进度条、套牌排序
 
 ## License
 

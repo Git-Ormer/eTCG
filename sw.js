@@ -1,5 +1,5 @@
 /* 离线缓存：应用外壳走缓存优先，其它同源请求走“先用缓存、后台更新” */
-const VERSION = 'ecards-v1';
+const VERSION = 'ecards-v2';
 const SHELL = [
   './',
   'index.html',

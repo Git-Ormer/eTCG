@@ -1,0 +1,35 @@
+﻿import fs from "node:fs";
+const PORT=9333, BASE="http://127.0.0.1:8123/";
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const page=await (await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`,{method:"PUT"})).json();
+const ws=new WebSocket(page.webSocketDebuggerUrl);
+const pending=new Map(); let seq=0;
+const cdp={send(method,params={}){return new Promise((res,rej)=>{const id=++seq;pending.set(id,{res,rej});ws.send(JSON.stringify({id,method,params}));});}};
+await new Promise(r=>{ws.onopen=r;});
+ws.onmessage=(ev)=>{const m=JSON.parse(ev.data);if(m.id&&pending.has(m.id)){const{res,rej}=pending.get(m.id);pending.delete(m.id);m.error?rej(new Error(JSON.stringify(m.error))):res(m.result);}};
+await cdp.send("Page.enable"); await cdp.send("Runtime.enable");
+await cdp.send("Emulation.setDeviceMetricsOverride",{width:1380,height:940,deviceScaleFactor:1,mobile:false});
+const js=async(e)=>{const r=await cdp.send("Runtime.evaluate",{expression:e,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result?.value;};
+await cdp.send("Page.navigate",{url:BASE}); await sleep(1200);
+await js(`(async()=>{await DB.clear('cards');location.reload();return 1})()`); await sleep(900);
+await js(`document.querySelector('[data-demo]')?.click()`); await sleep(3500);
+await js(`document.querySelector('.tab[data-tab="decks"]').click()`); await sleep(200);
+await js(`document.querySelector('#btnNewDeck').click()`); await sleep(500);
+const dbg = await js(`(()=>{
+  const pl=document.querySelector('#pickList');
+  window.__log=[];
+  ['pointerdown','pointermove','pointerup','click'].forEach(t=>pl.addEventListener(t,e=>window.__log.push(t+':'+(e.target.tagName||'')),true));
+  const b=pl.querySelectorAll('button');
+  const r=b[0].getBoundingClientRect();
+  return {count:b.length, rect:{x:r.left,y:r.top,w:r.width,h:r.height}, scroll: pl.scrollHeight, clientH: pl.clientHeight};
+})()`);
+console.log("dbg", JSON.stringify(dbg));
+const x1=dbg.rect.x+4, y1=dbg.rect.y+4;
+await cdp.send("Input.dispatchMouseEvent",{type:"mousePressed",x:x1,y:y1,button:"left",buttons:1,clickCount:1});
+await sleep(80);
+for(let i=1;i<=5;i++){ await cdp.send("Input.dispatchMouseEvent",{type:"mouseMoved",x:x1+40*i,y:y1+30*i,button:"left",buttons:1}); await sleep(50);}
+await cdp.send("Input.dispatchMouseEvent",{type:"mouseReleased",x:x1+200,y:y1+150,button:"left",buttons:0,clickCount:1});
+await sleep(300);
+console.log("log", await js(`window.__log.join(',')`));
+console.log("selected", await js(`document.querySelectorAll('#pickList button.on').length`));
+process.exit(0);

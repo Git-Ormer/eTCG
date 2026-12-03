@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>卡牌工坊 · Card Studio</title>
+<meta name="description" content="把图片变成可以翻、可以抽、可以成套收藏的电子卡牌。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="卡牌工坊">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">M</span>
+    <div class="brand-text">
+      <b>卡牌工坊</b>
+      <small>Card Studio</small>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="library">卡库</button>
+    <button class="tab" data-tab="draw">抽卡</button>
+    <button class="tab" data-tab="decks">套牌</button>
+  </nav>
+
+  <div class="actions">
+    <label class="btn primary">
+      <input type="file" id="addCards" accept="image/*" multiple hidden>
+      导入卡面
+    </label>
+    <label class="btn">
+      <input type="file" id="addBack" accept="image/*" hidden>
+      导入卡背
+    </label>
+    <button class="btn ghost" id="btnSettings" title="设置">设置</button>
+  </div>
+</header>
+
+<main>
+  <section class="view active" id="view-library">
+    <div class="section-head">
+      <h1>卡库</h1>
+      <div class="section-tools">
+        <input id="search" type="search" placeholder="搜索卡名" autocomplete="off">
+        <select id="sort">
+          <option value="added">按加入顺序</option>
+          <option value="title">按名称</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid" id="cardGrid"></div>
+    <div class="empty" id="emptyLibrary">
+      <div class="empty-art">🃏</div>
+      <p>还没有卡牌</p>
+      <small>点右上角「导入卡面」，或先来 <button class="link" data-demo>载入示例</button></small>
+    </div>
+  </section>
+
+  <section class="view" id="view-draw">
+    <div class="draw-wrap">
+      <div class="draw-panel">
+        <h1>抽卡</h1>
+        <p class="hint" id="drawHint">从卡库中随机抽取</p>
+        <div class="draw-actions">
+          <button class="btn primary big" id="draw1">抽一张</button>
+          <button class="btn big" id="draw5">五连</button>
+          <button class="btn big" id="draw10">十连</button>
+        </div>
+        <div class="draw-result" id="drawResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-decks">
+    <div class="section-head">
+      <h1>套牌</h1>
+      <div class="section-tools">
+        <button class="btn primary" id="btnNewDeck">新建套牌</button>
+      </div>
+    </div>
+    <div class="shelf" id="deckShelf"></div>
+    <div class="empty" id="emptyDecks">
+      <div class="empty-art">🗂️</div>
+      <p>还没有套牌</p>
+      <small>把卡库里的卡挑出来，组成一套</small>
+    </div>
+  </section>
+</main>
+
+<!-- 卡片详情 / 查看器 -->
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet">
+    <button class="close" id="btnClose">✕</button>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- 通用弹窗 -->
+<div class="overlay" id="modal" hidden>
+  <div class="dialog" id="modalBody"></div>
+</div>
+
+<script src="db.js"></script>
+<script src="backup.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
